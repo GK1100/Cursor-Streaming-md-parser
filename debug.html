@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Markdown Parser</title>
+</head>
+<body>
+    <div id="markdownContainer"></div>
+    <button onclick="testParser()">Test</button>
+    <script>
+        let currentContainer = document.getElementById('markdownContainer');
+        let buffer = '';
+        let inInlineCode = false;
+        let inCodeBlock = false;
+        let currentElement = null;
+
+        function addToken(token) {
+            console.log('Token:', JSON.stringify(token), 'inInlineCode:', inInlineCode, 'inCodeBlock:', inCodeBlock, 'buffer:', JSON.stringify(buffer));
+            
+            if(!currentContainer) return;
+
+            let i = 0;
+            while (i < token.length) {
+                const char = token[i];
+                
+                if (char === '`') {
+                    buffer += char;
+                    i++;
+                    
+                    while (i < token.length && token[i] === '`') {
+                        buffer += token[i];
+                        i++;
+                    }
+                    
+                    console.log('  Found backticks, buffer:', JSON.stringify(buffer), 'i:', i, 'token.length:', token.length);
+                    
+                    if (buffer.length >= 3) {
+                        if (inCodeBlock) {
+                            console.log('  Closing code block');
+                            inCodeBlock = false;
+                            currentElement = null;
+                        } else if (!inInlineCode) {
+                            console.log('  Opening code block');
+                            inCodeBlock = true;
+                            currentElement = document.createElement('pre');
+                            currentElement.style.backgroundColor = '#f4f4f4';
+                            currentElement.style.padding = '10px';
+                            currentContainer.appendChild(currentElement);
+                        }
+                        buffer = '';
+                    } else if (buffer.length === 1) {
+                        if (inInlineCode) {
+                            console.log('  Closing inline code');
+                            inInlineCode = false;
+                            currentElement = null;
+                        } else if (!inCodeBlock) {
+                            console.log('  Opening inline code');
+                            inInlineCode = true;
+                            currentElement = document.createElement('code');
+                            currentElement.style.backgroundColor = '#f0f0f0';
+                            currentElement.style.padding = '2px 4px';
+                            currentElement.style.color = '#c7254e';
+                            currentContainer.appendChild(currentElement);
+                        }
+                        buffer = '';
+                    } else if (buffer.length === 2) {
+                        if (i >= token.length) {
+                            console.log('  Two backticks at end of token, keeping buffer');
+                            continue;
+                        } else {
+                            console.log('  Two backticks not at end, toggling twice');
+                            for (let j = 0; j < 2; j++) {
+                                if (inInlineCode) {
+                                    inInlineCode = false;
+                                    currentElement = null;
+                                } else if (!inCodeBlock) {
+                                    inInlineCode = true;
+                                    currentElement = document.createElement('code');
+                                    currentElement.style.backgroundColor = '#f0f0f0';
+                                    currentElement.style.padding = '2px 4px';
+                                    currentElement.style.color = '#c7254e';
+                                    currentContainer.appendChild(currentElement);
+                                }
+                            }
+                            buffer = '';
+                        }
+                    }
+                } else {
+                    if (buffer.length > 0) {
+                        console.log('  Regular char with pending buffer:', JSON.stringify(buffer));
+                        if (buffer.length === 2) {
+                            for (let j = 0; j < 2; j++) {
+                                if (inInlineCode) {
+                                    inInlineCode = false;
+                                    currentElement = null;
+                                } else if (!inCodeBlock) {
+                                    inInlineCode = true;
+                                    currentElement = document.createElement('code');
+                                    currentElement.style.backgroundColor = '#f0f0f0';
+                                    currentElement.style.padding = '2px 4px';
+                                    currentElement.style.color = '#c7254e';
+                                    currentContainer.appendChild(currentElement);
+                                }
+                            }
+                        }
+                        buffer = '';
+                    }
+                    
+                    console.log('  Adding char:', JSON.stringify(char), 'to', currentElement ? 'code element' : 'span');
+                    if (currentElement) {
+                        const textNode = document.createTextNode(char);
+                        currentElement.appendChild(textNode);
+                    } else {
+                        const span = document.createElement('span');
+                        span.innerText = char;
+                        currentContainer.appendChild(span);
+                    }
+                    i++;
+                }
+            }
+        }
+
+        function testParser() {
+            currentContainer.innerHTML = '';
+            buffer = '';
+            inInlineCode = false;
+            inCodeBlock = false;
+            currentElement = null;
+            
+            // Test with simple inline code
+            addToken('test `');
+            addToken('code');
+            addToken('` here');
+        }
+    </script>
+</body>
+</html>
